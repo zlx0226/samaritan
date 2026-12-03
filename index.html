@@ -7,13 +7,23 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>Samaritan · ROOF / TR1</title>
-  <link rel="stylesheet" href="css/style.css?v=20261119-floor11-door-edge1">
-  <link rel="stylesheet" href="css/room-story.css?v=20261119-floor11-door-edge1">
+  <link rel="stylesheet" href="css/style.css?v=20261203-npc-face-player1">
+  <link rel="stylesheet" href="css/room-story.css?v=20261203-npc-face-player1">
   <link rel="preload" as="image" href="assets/P.png">
   <link rel="preload" as="image" href="assets/P_side.png">
   <link rel="preload" as="image" href="assets/P_back.png">
+  <link rel="preload" as="image" href="assets/K.png">
+  <link rel="preload" as="image" href="assets/K_SIDE.png">
+  <link rel="preload" as="image" href="assets/K_back.png">
   <link rel="preload" as="image" href="assets/interaction_bubble.png">
   <link rel="preload" as="image" href="assets/BB905death.png">
+  <link rel="preload" as="image" href="assets/BB1001.png">
+  <link rel="preload" as="image" href="assets/BB1001_back.png">
+  <link rel="preload" as="image" href="assets/BB1104.png">
+  <link rel="preload" as="image" href="assets/BB1104_back.png">
+  <link rel="preload" as="image" href="assets/balley_ironhead.png">
+  <link rel="preload" as="image" href="assets/balley_ironhead_side.png">
+  <link rel="preload" as="image" href="assets/balley_ironhead_back.png">
   <link rel="preload" as="image" href="assets/hq1_on.png">
   <link rel="preload" as="image" href="assets/hq1_off.jpg">
   <link rel="preload" as="image" href="assets/hq_key.png">
@@ -73,9 +83,14 @@
            src="assets/BB1104_side.png" alt="耗子" hidden>
       <div class="q-name-tag corridor-character-name" id="corridorBb1104Name"
            data-character-id="bb1104" hidden>混混</div>
+      <img class="corridor-npc corridor-ironhead" id="corridorIronhead"
+           data-room-character
+           src="assets/balley_ironhead.png" alt="强壮混混" hidden>
+      <div class="q-name-tag corridor-character-name" id="corridorIronheadName"
+           data-character-id="ironhead" hidden>强壮混混</div>
+      <img class="corridor-beggar-paper" id="corridorBeggarPaper"
+           src="assets/beggarpaper.png" alt="" hidden>
       <div class="corridor-eleven-beggar" id="corridorElevenBeggar" hidden>
-        <img class="corridor-beggar-paper" id="corridorBeggarPaper"
-             src="assets/beggarpaper.png" alt="">
         <img class="corridor-beggar-k" id="corridorBeggarK"
              src="assets/K_sit.png" alt="女乞丐">
         <div class="q-name-tag corridor-beggar-name" id="corridorBeggarName"
@@ -353,7 +368,7 @@
       <div class="game-debug-jump">
         <label for="gameDebugInput">封面测试口</label>
         <input id="gameDebugInput" type="text" inputmode="numeric"
-               maxlength="1" autocomplete="off" placeholder="1 / 2 / 3 / 4 / 5 / 6">
+               maxlength="1" autocomplete="off" placeholder="1 / 2 / 3 / 4 / 5 / 6 / 7">
       </div>
       <button class="game-start" id="gameStart" type="button">开始</button>
       <div class="game-cover-line" id="gameCoverLine" aria-live="polite">……嘿！醒醒！</div>
@@ -434,8 +449,8 @@
     <div class="dev-panel" id="devPanel" hidden></div>
   </div>
 
-  <script src="js/config.js?v=20261119-floor11-door-edge1"></script>
-  <script src="js/room-story.js?v=20261119-floor11-door-edge1"></script>
-  <script src="js/main.js?v=20261119-floor11-door-edge1"></script>
+  <script src="js/config.js?v=20261203-npc-face-player1"></script>
+  <script src="js/room-story.js?v=20261203-npc-face-player1"></script>
+  <script src="js/main.js?v=20261203-npc-face-player1"></script>
 </body>
 </html>

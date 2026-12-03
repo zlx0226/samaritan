@@ -523,6 +523,7 @@
   let bloodLayer = null;
   let speechBubbleEl = null;
   let speechBubbleTimer = null;
+  let speechBubbleActorId = null;
   let alertEls = [];
   let alertTimer = null;
   let spriteDepthTimer = null;
@@ -594,7 +595,9 @@
     const sp = item.cfg;
     const frames = spriteFrames(sp);
     const f = frames[step % frames.length];
-    const flipped = !!sp.flipFrames && (step % 4) >= 2;
+    const flipped = /_side(?:[._]|$)/.test(f.src || '') &&
+      !!sp.flipFrames &&
+      (step % 4) >= 2;
     const h = sp.height;
     const w = h * f.box[2] / f.box[3];
     const el = item.el;
@@ -695,6 +698,7 @@
           100 + Math.round(rect.bottom - stageRect.top)
         );
       });
+      positionSpeechBubbleAtActor();
     };
     updateDepths();
     spriteDepthTimer = setInterval(updateDepths, 16);
@@ -2237,7 +2241,11 @@
     img.style.width = (canvas[0] * k / w * 100).toFixed(3) + '%';
     img.style.left = (-box[0] * k / w * 100).toFixed(3) + '%';
     img.style.top = (-box[1] * k / h * 100).toFixed(3) + '%';
-    if (!preserveTransform) img.style.transform = flip ? 'scaleX(-1)' : '';
+    const sideSprite = /_side(?:[._]|$)/.test(src || '');
+    const shouldFlip = sideSprite && flip;
+    if (!preserveTransform || !sideSprite) {
+      img.style.transform = shouldFlip ? 'scaleX(-1)' : '';
+    }
   }
 
   function setKFront(preserveTransform) {
@@ -2536,6 +2544,7 @@
       speechBubbleEl.remove();
       speechBubbleEl = null;
     }
+    speechBubbleActorId = null;
   }
 
   function clearAlerts() {
@@ -2555,21 +2564,39 @@
   function showSpeechBubble(actorId, durationMs) {
     if (!spriteLayer) return;
     clearSpeechBubble();
-    const point = spritePoint(actorId);
-    if (!point) return;
+    const actor = sprites.get(actorId);
+    if (!actor) return;
     const bubble = document.createElement('div');
     bubble.className = 'sprite-speech-bubble';
-    bubble.style.left = point.x + '%';
-    bubble.style.top = point.y + '%';
     const image = document.createElement('img');
     image.src = 'assets/speech_bubble.png';
     image.alt = '';
     bubble.appendChild(image);
     spriteLayer.appendChild(bubble);
     speechBubbleEl = bubble;
+    speechBubbleActorId = actorId;
+    positionSpeechBubbleAtActor();
     speechBubbleTimer = setTimeout(() => {
       if (speechBubbleEl === bubble) clearSpeechBubble();
     }, durationMs || 1400);
+  }
+
+  function positionSpeechBubbleAtActor() {
+    if (!speechBubbleEl || !speechBubbleActorId || !spriteLayer) return;
+    const actor = sprites.get(speechBubbleActorId);
+    if (!actor || !actor.el) return;
+    const layerRect = spriteLayer.getBoundingClientRect();
+    const actorRect = actor.el.getBoundingClientRect();
+    if (!layerRect.width || !layerRect.height ||
+        !actorRect.width || !actorRect.height) {
+      return;
+    }
+    speechBubbleEl.style.left =
+      ((actorRect.left + actorRect.width / 2 - layerRect.left) /
+        layerRect.width * 100) + '%';
+    speechBubbleEl.style.top =
+      ((actorRect.top + actorRect.height / 2 - layerRect.top) /
+        layerRect.height * 100) + '%';
   }
 
   function showSurpriseAlerts() {

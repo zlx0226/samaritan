@@ -1897,14 +1897,14 @@
 
 .room-elder-name {
   position: absolute;
-  left: 68.3%;
+  left: 69%;
   top: 28.5%;
   transform: translate(-50%, -100%);
   padding: 0;
   border: 0;
   background: transparent;
   color: #0b3a2c;
-  font: 700 calc(15 * var(--u)) / 1.1 "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  font: 700 calc(28.5 * var(--u)) / 1.1 "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   letter-spacing: .05em;
   text-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(255, 255, 255, .45);
   white-space: nowrap;
@@ -2168,6 +2168,11 @@
 
 .corridor-warning {
   color: #ff4b4b;
+  font-weight: 800;
+}
+
+.corridor-dialogue-blue {
+  color: #4d9fff;
   font-weight: 800;
 }
 

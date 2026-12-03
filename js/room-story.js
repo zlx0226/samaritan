@@ -373,9 +373,14 @@
     }
   };
 
-  function fitNameTagToSprite(nameElement, spriteElement, ratio = .11) {
+  function fitNameTagToSprite(
+    nameElement,
+    spriteElement,
+    ratio = .11,
+    referenceHeight = 0
+  ) {
     if (!nameElement || !spriteElement) return;
-    const height = spriteElement.offsetHeight;
+    const height = referenceHeight || spriteElement.offsetHeight;
     if (!height) return;
     nameElement.style.fontSize = (height * ratio).toFixed(2) + 'px';
   }
@@ -395,22 +400,31 @@
     nameElement,
     spriteElement,
     nameRaiseRatio = 0,
-    extraDropRatio = 0
+    extraDropRatio = 0,
+    referenceSpriteHeightPercent = 0
   ) {
     if (!nameElement || !spriteElement) return;
     const parent = spriteElement.offsetParent || spriteElement.parentElement;
     if (!parent) return;
     const centerX = spriteElement.offsetLeft / parent.offsetWidth * 100;
     const centerY = spriteElement.offsetTop / parent.offsetHeight * 100;
+    const spriteHeight = spriteSpanPercent(spriteElement);
     if (isFinite(centerX)) nameElement.style.left = centerX + '%';
     if (isFinite(centerY)) {
       nameElement.style.top = (
-        centerY - 10.5 +
-        spriteSpanPercent(spriteElement) *
-          (.1 - nameRaiseRatio + extraDropRatio)
+        centerY - spriteHeight *
+          (.48 - nameRaiseRatio + extraDropRatio)
       ) + '%';
     }
-    fitNameTagToSprite(nameElement, spriteElement);
+    const referenceHeight = referenceSpriteHeightPercent && stage
+      ? stage.offsetHeight * referenceSpriteHeightPercent / 100
+      : 0;
+    fitNameTagToSprite(
+      nameElement,
+      spriteElement,
+      .11,
+      referenceHeight
+    );
   }
 
   function oldManInvestigationData(visitedCorridor) {
@@ -435,7 +449,11 @@
       info: '女性乞丐，有股酒的味道，以乞丐的标准看还算干净'
     },
     bb1001: { profileId: 'maozi', big: 'assets/BB1001_big.png' },
-    bb1104: { profileId: 'haozi', big: 'assets/BB1104_big.png' }
+    bb1104: { profileId: 'haozi', big: 'assets/BB1104_big.png' },
+    ironhead: {
+      big: 'assets/balley_ironhead_big.png',
+      info: '看上去十分凶悍的强壮男性，带着枪，恐怕是黑帮分子'
+    }
   };
 
   function corridorNpcInvestigationData(characterId) {
@@ -1634,6 +1652,12 @@
       roomElderName.hidden = false;
       positionNameAtSpriteCenter(roomElderName, roomElder);
     }
+    const syncRoomElderName = () => {
+      if (roomElderName && roomElder) {
+        positionNameAtSpriteCenter(roomElderName, roomElder);
+      }
+    };
+    window.addEventListener('resize', syncRoomElderName);
     buildCorridorCollisionDebug();
     buildHqInteractionAreas();
     buildHq2InteractionAreas();
@@ -1855,6 +1879,29 @@
         }));
         return;
       }
+      if (debugMode === '7') {
+        cover.hidden = true;
+        if (roomScene) roomScene.hidden = true;
+        const corridorScene = document.getElementById('corridorScene');
+        const corridorPerson = document.getElementById('corridorPerson');
+        if (corridorScene) corridorScene.hidden = false;
+        if (corridorPerson) corridorPerson.hidden = false;
+        beginCorridorPlayerMovement(corridorPerson);
+        window.dispatchEvent(new CustomEvent('corridor:resume', {
+          detail: {
+            x: 79.3,
+            y: 76.2,
+            facing: 'up',
+            floor: 11,
+            servicesUnlocked: true,
+            departureDialogueHandled: true
+          }
+        }));
+        window.dispatchEvent(new CustomEvent(
+          'game:debug-start-ironhead-arrival'
+        ));
+        return;
+      }
       if (demoStartInComms) {
         cover.hidden = true;
         if (roomScene) roomScene.hidden = true;
@@ -2005,8 +2052,9 @@
     let activeCharacterActionTarget = null;
 
     const setFacing = (direction) => {
-      if (direction === facing) return;
+      if (direction === facing && person.dataset.facing === direction) return;
       facing = direction;
+      person.dataset.facing = direction;
       if (direction === 'up') {
         person.src = 'assets/P_back.png';
         person.style.transform = 'translate(-50%, -50%)';
@@ -2464,8 +2512,9 @@
     let facing = 'right';
 
     const setFacing = (direction) => {
-      if (direction === facing) return;
+      if (direction === facing && person.dataset.facing === direction) return;
       facing = direction;
+      person.dataset.facing = direction;
       if (direction === 'up') {
         person.src = 'assets/P_back.png';
         person.style.transform = 'translate(-50%, -50%)';
@@ -2544,6 +2593,9 @@
     const elevatorLeaveButton = document.getElementById('elevatorLeaveButton');
     const elevatorDialogue = document.getElementById('elevatorDialogue');
     const elevatorDialogueText = document.getElementById('elevatorDialogueText');
+    const corridorIronhead = document.getElementById('corridorIronhead');
+    const corridorIronheadName =
+      document.getElementById('corridorIronheadName');
     if (oldManNameElement) {
       oldManNameElement.textContent = characterDisplayName('bb905');
     }
@@ -2555,6 +2607,10 @@
     }
     if (bb1104NameElement) {
       bb1104NameElement.textContent = characterDisplayName('bb1104');
+    }
+    if (corridorIronheadName) {
+      corridorIronheadName.textContent =
+        characterDisplayName('ironhead');
     }
     if (beggarNameElement) {
       beggarNameElement.textContent = characterDisplayName('K');
@@ -2568,8 +2624,13 @@
     const stairConfig = ritualConfig.stairs || {};
     const floorElevenConversationConfig =
       ritualConfig.floorElevenConversation || {};
+    const floorElevenThugSprites =
+      ritualConfig.floorElevenThugSprites || {};
     const floorElevenTalkConfig = ritualConfig.floorElevenTalk || {};
     const floorElevenExitConfig = ritualConfig.floorElevenExit || {};
+    const floorElevenAfterExitConfig =
+      ritualConfig.floorElevenAfterExit || {};
+    const ironheadArrivalConfig = ritualConfig.ironheadArrival || {};
     const floorElevenInterruptionConfig =
       ritualConfig.floorElevenInterruption || {};
     const beggarConfig = oldManConfig.floorElevenBeggar || {};
@@ -2625,6 +2686,7 @@
       arriveAt: null
     };
     let forcedOldManDirection = null;
+    const forcedNpcDirections = new Map();
     let oldManDepartureDialogueShown = false;
     let lastElevatorFloor = '';
     let lastOverheardLine = -1;
@@ -2634,7 +2696,8 @@
       name: '',
       text: '',
       timer: null,
-      onComplete: null
+      onComplete: null,
+      resumeOnHide: false
     };
     const floorElevenOverheard = {
       active: false,
@@ -2651,11 +2714,33 @@
       elevatorFloor: 11,
       thugs: {}
     };
+    const floorElevenAfterExit = {
+      started: false,
+      dialogueDone: false,
+      walking: false,
+      kGone: false,
+      done: false,
+      kStanding: false,
+      k: null
+    };
+    const ironheadArrivalState = {
+      active: false,
+      done: false,
+      startedAt: 0,
+      pausedAt: null,
+      pausedMs: 0,
+      phase: 'idle',
+      floor: 1,
+      x: 0,
+      y: 0,
+      visible: false
+    };
     const floorElevenInterruption = {
       active: false,
       done: false,
       startedAt: 0,
       lockUntilThugsGone: false,
+      movementBlocked: false,
       playerDown: false,
       kStanding: false,
       supplementActive: false,
@@ -2787,11 +2872,12 @@
     ) => {
       if (!element || !target) return;
       const art = sprites || {};
+      const facingDirection = art.facingDirection || direction;
       const sprite = direction === 'up'
-        ? (art.back || art.front)
+        ? (art.back || art.side || art.front)
         : direction === 'down'
-          ? (art.front || art.side)
-          : art.side;
+          ? (art.front || art.side || art.back)
+          : (art.side || art.front || art.back);
       if (sprite && element.getAttribute('src') !== sprite) {
         element.src = sprite;
       }
@@ -2799,9 +2885,15 @@
       element.style.top = target.y + '%';
       element.dataset.direction = direction;
       const sideFacing = art.sideFacing || 'left';
+      const usesSideSprite =
+        direction === 'left' ||
+        direction === 'right' ||
+        (direction === 'up' && !art.back) ||
+        (direction === 'down' && !art.front);
       const shouldFlip =
-        (direction === 'left' && sideFacing === 'right') ||
-        (direction === 'right' && sideFacing === 'left');
+        usesSideSprite &&
+        ((facingDirection === 'left' && sideFacing === 'right') ||
+         (facingDirection === 'right' && sideFacing === 'left'));
       element.classList.toggle('is-facing-right', shouldFlip);
       element.hidden = !target.visible;
       if (nameElement) {
@@ -2817,6 +2909,12 @@
       if (speakerId === 'bb905') {
         return ritualState.oldMan.visible ? ritualState.oldMan : null;
       }
+      if ((speakerId === 'bb1001' || speakerId === 'bb1104') &&
+          floorElevenExit.active &&
+          floorElevenExit.thugs[speakerId]) {
+        const target = floorElevenExit.thugs[speakerId];
+        return target.visible ? target : null;
+      }
       const meeting = oldManConfig.floorElevenMeeting || {};
       const position = meeting[speakerId];
       if (!position || corridorFloor !== 11) return null;
@@ -2831,25 +2929,63 @@
       if (speakerId === 'bb1104') return bb1104Element;
       return null;
     };
+    let activeCorridorSpeakerElement = null;
+    let corridorBubbleYielding = false;
     const positionCorridorSpeakingBubble = (
       speaker,
       speakerElement,
-      sameTarget
+      yieldToInteraction
     ) => {
       if (!corridorSpeakingBubble) return false;
       if (!speaker || !speakerElement) {
         corridorSpeakingBubble.hidden = true;
+        activeCorridorSpeakerElement = null;
+        corridorBubbleYielding = false;
         return false;
       }
       const bubbleWidth = spriteSpanPercent(corridorSpeakingBubble, 'width');
-      const left = sameTarget
-        ? speaker.x + 2.5 - bubbleWidth / 2
-        : speaker.x + 4 - spriteSpanPercent(speakerElement, 'width') * .27;
+      corridorBubbleYielding = !!yieldToInteraction;
+      const left =
+        corridorBubbleYielding
+          ? speaker.x + 2.5 - bubbleWidth / 2
+          : speaker.x + 4 - spriteSpanPercent(speakerElement, 'width') * .27;
+      activeCorridorSpeakerElement = speakerElement;
       corridorSpeakingBubble.style.left = left + '%';
       corridorSpeakingBubble.style.top =
-        (speaker.y + (sameTarget ? -12 : -7.5)) + '%';
+        (speaker.y + (corridorBubbleYielding ? -12 : -7.5)) + '%';
       corridorSpeakingBubble.hidden = false;
       return true;
+    };
+    const followCorridorSpeakingBubble = () => {
+      if (!corridorSpeakingBubble ||
+          corridorSpeakingBubble.hidden ||
+          !activeCorridorSpeakerElement ||
+          !corridorScene ||
+          activeCorridorSpeakerElement.hidden) {
+        return;
+      }
+      const sceneRect = corridorScene.getBoundingClientRect();
+      const spriteRect = activeCorridorSpeakerElement.getBoundingClientRect();
+      if (!sceneRect.width || !sceneRect.height ||
+          !spriteRect.width || !spriteRect.height) {
+        corridorSpeakingBubble.hidden = true;
+        return;
+      }
+      const centerX =
+        (spriteRect.left + spriteRect.width / 2 - sceneRect.left) /
+        sceneRect.width * 100;
+      const centerY =
+        (spriteRect.top + spriteRect.height / 2 - sceneRect.top) /
+        sceneRect.height * 100;
+      const spriteWidth = spriteRect.width / sceneRect.width * 100;
+      const bubbleRect = corridorSpeakingBubble.getBoundingClientRect();
+      const bubbleWidth = bubbleRect.width / sceneRect.width * 100;
+      corridorSpeakingBubble.style.left =
+        (corridorBubbleYielding
+          ? centerX + 2.5 - bubbleWidth / 2
+          : centerX + 4 - spriteWidth * .27) + '%';
+      corridorSpeakingBubble.style.top =
+        (centerY + (corridorBubbleYielding ? -12 : -7.5)) + '%';
     };
     const startFloorElevenExit = () => {
       if (floorElevenExit.active || floorElevenExit.done) return;
@@ -2861,7 +2997,7 @@
       window.dispatchEvent(new CustomEvent('game:floor-eleven-exit-start'));
     };
     const syncFloorElevenExit = () => {
-      if (!floorElevenExit.active && !floorElevenExit.done) return;
+      if (!floorElevenExit.active) return;
       const cfg = floorElevenExitConfig;
       const meeting = oldManConfig.floorElevenMeeting || {};
       const meetingPath = meeting.path || [];
@@ -2869,12 +3005,26 @@
       const oldStartY = oldManConfig.y || 58.89;
       const elevatorPath = meetingPath.slice().reverse();
       const returnPath = ritualPath(oldStartX, oldStartY).slice().reverse();
-      const elapsedMs = floorElevenExit.done
-        ? Infinity
-        : corridorRitualSeconds() * 1000 - floorElevenExit.startedAt;
+      const elapsedMs =
+        corridorRitualSeconds() * 1000 - floorElevenExit.startedAt;
       const onFloorEleven = corridorFloor === 11;
       const onFloorNine = corridorFloor === 9;
-      const thugTarget = cfg.thugTarget || { x: 90.8, y: 51.89 };
+      const thugTarget = cfg.thugTarget || { x: 90.8, y: 39.65 };
+      const thugSecondTarget =
+        cfg.thugSecondTarget || { x: 80.1, y: 74.6 };
+      const reappearDelay = cfg.thugReappearDelayMs || 1000;
+      const secondDuration = cfg.thugSecondDurationMs || 1500;
+      const thugReadyAt = Math.max(
+        (cfg.bb1001?.startAtMs || 0) +
+          (cfg.bb1001?.durationMs || 1500) +
+          reappearDelay +
+          secondDuration,
+        (cfg.bb1104?.startAtMs || 0) +
+          (cfg.bb1104?.durationMs || 1500) +
+          reappearDelay +
+          secondDuration
+      );
+      const thugDepartAt = cfg.thugDepartAtMs || thugReadyAt + 200;
       const thugConfigs = [
         ['bb1001', meeting.bb1001, cfg.bb1001 || {}],
         ['bb1104', meeting.bb1104, cfg.bb1104 || {}]
@@ -2894,17 +3044,50 @@
         let yValue = interruptionOrigin.y;
         let visible = onFloorEleven;
         let direction = 'left';
+        let horizontalFacing = 'left';
         if (elapsedMs >= startAt) {
-          const progress = Math.min(1, (elapsedMs - startAt) / duration);
-          xValue = interruptionOrigin.x +
-            (thugTarget.x - interruptionOrigin.x) * progress;
-          yValue = interruptionOrigin.y +
-            (thugTarget.y - interruptionOrigin.y) * progress;
-          direction = pathDirectionAt(
-            [interruptionOrigin, thugTarget],
-            progress
+          const firstProgress = Math.min(
+            1,
+            (elapsedMs - startAt) / duration
           );
-          if (progress >= 1) visible = false;
+          if (firstProgress < 1) {
+            xValue = interruptionOrigin.x +
+              (thugTarget.x - interruptionOrigin.x) * firstProgress;
+            yValue = interruptionOrigin.y +
+              (thugTarget.y - interruptionOrigin.y) * firstProgress;
+            direction = pathDirectionAt(
+              [interruptionOrigin, thugTarget],
+              firstProgress
+            );
+            horizontalFacing =
+              thugTarget.x >= interruptionOrigin.x ? 'right' : 'left';
+          } else {
+            const secondStart = startAt + duration + reappearDelay;
+            if (elapsedMs < secondStart) {
+              xValue = thugTarget.x;
+              yValue = thugTarget.y;
+              visible = false;
+            } else {
+              const secondProgress = Math.min(
+                1,
+                (elapsedMs - secondStart) / secondDuration
+              );
+              xValue = thugTarget.x +
+                (thugSecondTarget.x - thugTarget.x) * secondProgress;
+              yValue = thugTarget.y +
+                (thugSecondTarget.y - thugTarget.y) * secondProgress;
+              direction = pathDirectionAt(
+                [thugTarget, thugSecondTarget],
+                secondProgress
+              );
+              horizontalFacing =
+                thugSecondTarget.x >= thugTarget.x ? 'right' : 'left';
+              if (secondProgress >= 1) {
+                visible = elapsedMs <
+                  (cfg.thugDepartAtMs || 6400);
+              }
+            }
+          }
         }
         const target = {
           x: xValue,
@@ -2916,12 +3099,9 @@
           key === 'bb1001' ? bb1001Element : bb1104Element,
           target,
           direction,
-          {
-            side: key === 'bb1001'
-              ? 'assets/BB1001_side.png'
-              : 'assets/BB1104_side.png',
-            sideFacing: key === 'bb1001' ? 'left' : 'right'
-          },
+          Object.assign({}, floorElevenThugSprites[key] || {}, {
+            facingDirection: horizontalFacing
+          }),
           key === 'bb1001' ? bb1001NameElement : bb1104NameElement
         );
       });
@@ -2930,22 +3110,43 @@
         floorElevenExit.thugs.bb1104 &&
         !floorElevenExit.thugs.bb1001.visible &&
         !floorElevenExit.thugs.bb1104.visible;
-      if (bothThugsGone && floorElevenInterruption.lockUntilThugsGone) {
+      const thugsDeparted =
+        bothThugsGone && elapsedMs >= thugDepartAt;
+      if (thugsDeparted && floorElevenInterruption.lockUntilThugsGone) {
         floorElevenInterruption.lockUntilThugsGone = false;
+        floorElevenInterruption.movementBlocked = false;
         floorElevenInterruption.active = false;
         floorElevenInterruption.done = true;
         doorLocked = false;
         keys.clear();
       }
+      if (thugsDeparted) {
+        startFloorElevenAfterExit();
+      }
 
       const oldCfg = cfg.oldMan || {};
-      const oldStartAt = oldCfg.startAtMs || 3000;
+      const oldStartAt = oldCfg.startAtMs ?? 0;
       const walkToElevatorMs = oldCfg.walkToElevatorMs || 3200;
       const boardAt = oldCfg.boardAtMs || oldStartAt + walkToElevatorMs;
       const departAt = oldCfg.elevatorDepartAtMs || boardAt + 200;
-      const arriveAt = oldCfg.elevatorArriveAtMs || departAt + 2000;
-      const returnStartAt = oldCfg.returnWalkStartAtMs || arriveAt + 200;
-      const returnEndAt = returnStartAt + (oldCfg.returnWalkMs || 6500);
+      const exitFloor = cfg.elevatorTargetFloor || 1;
+      const floorTravelMs = elevatorConfig.floorTravelMs ||
+        ritualConfig.floorTravelMs || 1000;
+      const firstStopAt = departAt + 2 * floorTravelMs;
+      const returnStartAt = Math.max(firstStopAt, thugReadyAt);
+      const returnEndAt = returnStartAt + 2 * floorTravelMs;
+      const secondDepartAt = cfg.thugDepartAtMs ||
+        returnEndAt + 200;
+      const arriveAt = secondDepartAt +
+        Math.abs(11 - exitFloor) * floorTravelMs;
+      if (elapsedMs >= firstStopAt) {
+        floorElevenExit.oldManFloor = 9;
+      }
+      if (elapsedMs >= arriveAt) {
+        Object.keys(floorElevenExit.thugs).forEach((key) => {
+          floorElevenExit.thugs[key].floor = exitFloor;
+        });
+      }
       let oldTarget = null;
       let oldDirection = 'down';
       if (elapsedMs < oldStartAt) {
@@ -2968,21 +3169,6 @@
         oldDirection = elevatorPath.length
           ? pathDirectionAt(elevatorPath, progress)
           : 'down';
-      } else if (elapsedMs >= returnStartAt && elapsedMs < returnEndAt) {
-        const progress = Math.min(
-          1,
-          (elapsedMs - returnStartAt) / Math.max(1, oldCfg.returnWalkMs || 6500)
-        );
-        const point = returnPath.length
-          ? pointOnPath(returnPath, progress)
-          : { x: oldStartX, y: oldStartY };
-        floorElevenExit.oldManFloor = 9;
-        oldTarget = { x: point.x, y: point.y, visible: onFloorNine };
-        oldDirection = returnPath.length
-          ? pathDirectionAt(returnPath, progress)
-          : 'left';
-      } else if (elapsedMs >= returnEndAt) {
-        floorElevenExit.oldManFloor = 9;
       }
       if (oldTarget) {
         ritualState.oldMan.x = oldTarget.x;
@@ -3007,13 +3193,32 @@
       }
 
       if (elapsedMs >= departAt) {
-        let currentExitFloor = 9;
-        if (elapsedMs < arriveAt) {
+        let currentExitFloor = 11;
+        if (elapsedMs < firstStopAt) {
           const progress = Math.min(
             1,
-            (elapsedMs - departAt) / Math.max(1, arriveAt - departAt)
+            (elapsedMs - departAt) / Math.max(1, firstStopAt - departAt)
           );
           currentExitFloor = 11 - progress * 2;
+        } else if (elapsedMs < returnStartAt) {
+          currentExitFloor = 9;
+        } else if (elapsedMs < returnEndAt) {
+          const progress = Math.min(
+            1,
+            (elapsedMs - returnStartAt) /
+              Math.max(1, returnEndAt - returnStartAt)
+          );
+          currentExitFloor = 9 + progress * 2;
+        } else if (elapsedMs < secondDepartAt) {
+          currentExitFloor = 11;
+        } else if (elapsedMs < arriveAt) {
+          const progress = Math.min(
+            1,
+            (elapsedMs - secondDepartAt) / Math.max(1, arriveAt - secondDepartAt)
+          );
+          currentExitFloor = 11 - progress * (11 - exitFloor);
+        } else {
+          currentExitFloor = exitFloor;
         }
         floorElevenExit.elevatorFloor = currentExitFloor;
         ritualState.elevator.floor = Math.round(currentExitFloor);
@@ -3031,10 +3236,138 @@
         }
       }
 
-      if (elapsedMs >= returnEndAt && !floorElevenExit.done) {
+      if (elapsedMs >= arriveAt &&
+          elapsedMs >= returnEndAt &&
+          !floorElevenExit.done) {
         floorElevenExit.active = false;
         floorElevenExit.done = true;
+        startIronheadArrival();
         window.dispatchEvent(new CustomEvent('game:floor-eleven-exit-complete'));
+      }
+    };
+    const startIronheadArrival = (skipReturn = false) => {
+      if (ironheadArrivalState.active || ironheadArrivalState.done) return;
+      const startFloor = ironheadArrivalConfig.startFloor ||
+        floorElevenExitConfig.elevatorTargetFloor || 1;
+      const floorTravelMs = elevatorConfig.floorTravelMs ||
+        ritualConfig.floorTravelMs || 1000;
+      const skippedReturnMs = skipReturn
+        ? (ironheadArrivalConfig.returnDelayMs || 0) +
+          Math.abs(11 - startFloor) * floorTravelMs
+        : 0;
+      const clockNow = corridorRitualClock.started
+        ? corridorRitualSeconds() * 1000
+        : performance.now() - ironheadArrivalState.pausedMs;
+      ironheadArrivalState.active = true;
+      ironheadArrivalState.pausedAt = null;
+      ironheadArrivalState.startedAt = clockNow - skippedReturnMs;
+      ironheadArrivalState.phase = 'returning';
+      ironheadArrivalState.floor = startFloor;
+      if (corridorIronhead) corridorIronhead.hidden = true;
+      if (corridorIronheadName) corridorIronheadName.hidden = true;
+      if (elevatorDisplay && elevatorFloor) {
+        elevatorDisplay.hidden = false;
+        elevatorFloor.textContent = String(startFloor);
+        lastElevatorFloor = String(startFloor);
+      }
+      window.dispatchEvent(new CustomEvent('game:ironhead-arrival-start'));
+    };
+    window.addEventListener('game:debug-start-ironhead-arrival', () => {
+      startIronheadArrival(true);
+    });
+    const syncIronheadArrival = () => {
+      if (!ironheadArrivalState.active || !corridorIronhead) return;
+      const cfg = ironheadArrivalConfig;
+      if (doorLocked) {
+        if (!corridorRitualClock.started &&
+            ironheadArrivalState.pausedAt === null) {
+          ironheadArrivalState.pausedAt = performance.now();
+        }
+        return;
+      }
+      if (!corridorRitualClock.started) {
+        if (ironheadArrivalState.pausedAt !== null) {
+          ironheadArrivalState.pausedMs +=
+            performance.now() - ironheadArrivalState.pausedAt;
+          ironheadArrivalState.pausedAt = null;
+        }
+      }
+      const clockNow = corridorRitualClock.started
+        ? corridorRitualSeconds() * 1000
+        : performance.now() - ironheadArrivalState.pausedMs;
+      const elapsedMs = clockNow - ironheadArrivalState.startedAt;
+      const startFloor = cfg.startFloor ||
+        floorElevenExitConfig.elevatorTargetFloor || 1;
+      const delayMs = cfg.returnDelayMs || 0;
+      const floorTravelMs = elevatorConfig.floorTravelMs ||
+        ritualConfig.floorTravelMs || 1000;
+      const returnStartedAt = delayMs;
+      const returnDuration =
+        Math.abs(11 - startFloor) * floorTravelMs;
+      const walkingStartedAt = returnStartedAt + returnDuration;
+
+      if (elapsedMs < walkingStartedAt) {
+        const progress = Math.min(
+          1,
+          Math.max(0, elapsedMs - returnStartedAt) /
+            Math.max(1, returnDuration)
+        );
+        const floor = startFloor + (11 - startFloor) * progress;
+        ironheadArrivalState.floor = floor;
+        ritualState.elevator.floor = Math.round(floor);
+        ritualState.elevator.atCurrentFloor = false;
+        ritualState.elevator.accessible = false;
+        if (elevatorDisplay && elevatorFloor) {
+          elevatorDisplay.hidden = false;
+          const displayFloor = String(Math.round(floor));
+          if (displayFloor !== lastElevatorFloor) {
+            elevatorFloor.textContent = displayFloor;
+            lastElevatorFloor = displayFloor;
+          }
+        }
+        corridorIronhead.hidden = true;
+        if (corridorIronheadName) corridorIronheadName.hidden = true;
+        return;
+      }
+
+      const walkProgress = Math.min(
+        1,
+        (elapsedMs - walkingStartedAt) /
+          Math.max(1, cfg.walkMs || 2400)
+      );
+      const walkPath = cfg.walkPath || [
+        cfg.elevatorExit || { x: 80.1, y: 74.6 },
+        cfg.doorTarget || { x: 90.8, y: 39.65 }
+      ];
+      const point = pointOnPath(walkPath, walkProgress);
+      const x = point.x;
+      const y = point.y;
+      const direction = pathDirectionAt(walkPath, walkProgress);
+      ironheadArrivalState.phase = 'walking';
+      ironheadArrivalState.floor = 11;
+      ironheadArrivalState.x = x;
+      ironheadArrivalState.y = y;
+      ironheadArrivalState.visible = walkProgress < 1;
+      ritualState.elevator.floor = 11;
+      ritualState.elevator.atCurrentFloor = true;
+      ritualState.elevator.accessible = false;
+      if (elevatorDisplay) elevatorDisplay.hidden = true;
+      setNpcPosition(
+        corridorIronhead,
+        { x: x, y: y, visible: walkProgress < 1 },
+        direction,
+        cfg.sprites || {},
+        corridorIronheadName
+      );
+
+      if (walkProgress >= 1) {
+        ironheadArrivalState.active = false;
+        ironheadArrivalState.done = true;
+        ironheadArrivalState.pausedAt = null;
+        ironheadArrivalState.phase = 'done';
+        window.dispatchEvent(new CustomEvent(
+          'game:ironhead-arrival-complete'
+        ));
       }
     };
     const floorElevenLineStartMs = (targetIndex) => {
@@ -3098,7 +3431,7 @@
             visible: state.maozi.visible
           },
           state.maozi.direction || 'right',
-          { side: 'assets/BB1001_side.png', sideFacing: 'left' },
+          floorElevenThugSprites.bb1001 || {},
           bb1001NameElement
         );
       }
@@ -3109,9 +3442,7 @@
         beggarKElement.style.top = state.k.y + '%';
         beggarKElement.style.width = kSize + '%';
         beggarKElement.style.height = kSize + '%';
-        beggarKElement.style.transform = state.kFacing === 'right'
-          ? 'translate(-50%, -50%) scaleX(-1)'
-          : 'translate(-50%, -50%)';
+        beggarKElement.style.transform = 'translate(-50%, -50%)';
         elevenBeggarElement.hidden = false;
         if (beggarNameElement) {
           beggarNameElement.hidden = false;
@@ -3119,7 +3450,8 @@
             beggarNameElement,
             beggarKElement,
             0,
-            state.kStanding ? 0 : .1
+            state.kStanding ? 0 : .1,
+            state.kStanding ? 0 : 17
           );
         }
       }
@@ -3230,6 +3562,7 @@
       floorElevenInterruption.done = false;
       floorElevenInterruption.startedAt = performance.now();
       floorElevenInterruption.lockUntilThugsGone = true;
+      floorElevenInterruption.movementBlocked = false;
       floorElevenInterruption.overheardResumed = false;
       floorElevenInterruption.playerDown = false;
       floorElevenInterruption.kStanding = true;
@@ -3294,9 +3627,14 @@
         shakeCorridorElement(bb1001Element, shakeMs)
       ]);
 
+      const retreatTarget =
+        floorElevenInterruptionConfig.retreatTarget || {
+          x: playerOrigin.x - side * 2.4,
+          y: playerOrigin.y
+        };
       const playerRetreatDesired = {
-        x: playerOrigin.x - side * 2.4,
-        y: playerOrigin.y
+        x: retreatTarget.x,
+        y: retreatTarget.y
       };
       const playerRetreat = canStandAt(
         playerRetreatDesired.x,
@@ -3315,6 +3653,7 @@
         y: Math.max(31, Math.min(83, kCollision.y + retreatDy))
       };
       floorElevenInterruption.playerDown = false;
+      floorElevenInterruption.movementBlocked = true;
       floorElevenInterruption.maozi.direction = 'left';
       floorElevenInterruption.kFacing = 'right';
       await animateInterruptionPosition(
@@ -3461,6 +3800,13 @@
     const syncCorridorOverheard = (elapsedMs, started) => {
       if (!overheard || !overheardName || !overheardText) return;
       if (floorElevenInterruption.supplementActive) return;
+      if (instantOverheard.active) {
+        overheardName.textContent = instantOverheard.name;
+        overheardText.textContent = instantOverheard.text;
+        overheard.hidden = false;
+        if (corridorSpeakingBubble) corridorSpeakingBubble.hidden = true;
+        return;
+      }
       if (floorElevenExit.active || floorElevenExit.done) {
         overheard.hidden = true;
         if (corridorSpeakingBubble) corridorSpeakingBubble.hidden = true;
@@ -3470,13 +3816,6 @@
         corridorInvestigationOpen ||
         (npcChoice && !npcChoice.hidden) ||
         (doorChoice && !doorChoice.hidden);
-      if (instantOverheard.active) {
-        overheardName.textContent = instantOverheard.name;
-        overheardText.textContent = instantOverheard.text;
-        overheard.hidden = false;
-        if (corridorSpeakingBubble) corridorSpeakingBubble.hidden = true;
-        return;
-      }
       if (floorElevenOverheard.active) {
         syncFloorElevenOverheard();
         return;
@@ -3529,6 +3868,8 @@
           activeNpc.key === 'oldMan';
         if (!ritualState.oldMan.visible) {
           corridorSpeakingBubble.hidden = true;
+          activeCorridorSpeakerElement = null;
+          corridorBubbleYielding = false;
         } else {
           positionCorridorSpeakingBubble(
             ritualState.oldMan,
@@ -3540,15 +3881,18 @@
     };
     const hideInstantOverheard = (notifyComplete = false) => {
       const onComplete = instantOverheard.onComplete;
+      const resumeOnHide = instantOverheard.resumeOnHide;
       instantOverheard.active = false;
       instantOverheard.name = '';
       instantOverheard.text = '';
       instantOverheard.onComplete = null;
+      instantOverheard.resumeOnHide = false;
       if (instantOverheard.timer) {
         clearTimeout(instantOverheard.timer);
         instantOverheard.timer = null;
       }
       if (notifyComplete && onComplete) onComplete();
+      if (resumeOnHide) resumeCorridorRitual();
     };
     const showInstantOverheard = (name, text, durationMs, onComplete = null) => {
       hideInstantOverheard();
@@ -3556,6 +3900,8 @@
       instantOverheard.name = name;
       instantOverheard.text = text;
       instantOverheard.onComplete = onComplete;
+      instantOverheard.resumeOnHide = corridorRitualClock.pausedAt === null;
+      if (instantOverheard.resumeOnHide) pauseCorridorRitual();
       if (overheard && overheardName && overheardText) {
         overheardName.textContent = name;
         overheardText.textContent = text;
@@ -3601,6 +3947,7 @@
       const ladySprites = landladyConfig.sprites || {};
       const oldManSprites = oldManConfig.sprites || {};
       const meeting = oldManConfig.floorElevenMeeting || {};
+      if (!doorLocked) forcedNpcDirections.clear();
 
       ritualState.landlady.visible =
         started && onFloorNine && elapsedMs < ladyArriveAt;
@@ -3617,20 +3964,25 @@
         ritualState.landlady.x = point.x;
         ritualState.landlady.y = point.y;
       }
-      setNpcPosition(landladyElement, ritualState.landlady, ladyDirection,
+      setNpcPosition(landladyElement, ritualState.landlady,
+        forcedNpcDirections.get('landlady') || ladyDirection,
         ladySprites, landladyNameElement);
 
-      const pairVisible = started && onFloorEleven;
+      const floorElevenSceneVisible = started && onFloorEleven;
+      const thugsVisible =
+        floorElevenSceneVisible &&
+        !floorElevenExit.active &&
+        !floorElevenExit.done;
       if (meeting.bb1001 && meeting.bb1104) {
         setNpcPosition(
           bb1001Element,
           {
             x: meeting.bb1001.x + floorElevenStepOffsets.bb1001.x,
             y: meeting.bb1001.y,
-            visible: pairVisible
+            visible: thugsVisible
           },
-          'left',
-          { side: 'assets/BB1001_side.png', sideFacing: 'left' },
+          forcedNpcDirections.get('bb1001') || 'left',
+          floorElevenThugSprites.bb1001 || {},
           bb1001NameElement
         );
         setNpcPosition(
@@ -3638,24 +3990,41 @@
           {
             x: meeting.bb1104.x + floorElevenStepOffsets.bb1104.x,
             y: meeting.bb1104.y,
-            visible: pairVisible
+            visible: thugsVisible
           },
-          'left',
-          { side: 'assets/BB1104_side.png', sideFacing: 'right' },
+          forcedNpcDirections.get('bb1104') || 'left',
+          floorElevenThugSprites.bb1104 || {},
           bb1104NameElement
         );
       }
       if (elevenBeggarElement) {
-        elevenBeggarElement.hidden = !pairVisible;
-        if (pairVisible && beggarNameElement) {
+        elevenBeggarElement.hidden = !floorElevenSceneVisible;
+        if (beggarPaperElement) {
+          beggarPaperElement.hidden = !floorElevenSceneVisible;
+        }
+        if (beggarKElement) {
+          beggarKElement.hidden =
+            !floorElevenSceneVisible || floorElevenAfterExit.kGone;
+        }
+        if (floorElevenSceneVisible &&
+            !floorElevenAfterExit.kGone &&
+            beggarNameElement) {
           beggarNameElement.textContent = characterDisplayName('K');
           beggarNameElement.hidden = false;
-          positionNameAtSpriteCenter(beggarNameElement, beggarKElement, 0, .1);
+          positionNameAtSpriteCenter(
+            beggarNameElement,
+            beggarKElement,
+            0,
+            .1,
+            floorElevenInterruption.kStanding ? 0 : 17
+          );
           const sceneRect = corridorScene.getBoundingClientRect();
           const kRect = beggarKElement.getBoundingClientRect();
           elevenBeggarElement.style.zIndex = String(
             100 + Math.round(kRect.bottom - sceneRect.top)
           );
+        } else if (beggarNameElement) {
+          beggarNameElement.hidden = true;
         }
       }
 
@@ -3669,9 +4038,15 @@
         : 0;
       const onElevenWalk = started &&
         onFloorEleven &&
-        elapsedMs >= reachesTopAt;
+        elapsedMs >= reachesTopAt &&
+        !floorElevenExit.active &&
+        !floorElevenExit.done;
       ritualState.oldMan.visible =
-        (started && onFloorNine && elapsedMs < oldBoardedAt) ||
+        (!floorElevenExit.active &&
+         !floorElevenExit.done &&
+         started &&
+         onFloorNine &&
+         elapsedMs < oldBoardedAt) ||
         onElevenWalk;
       let oldManDirection = 'right';
       if (ritualState.oldMan.visible) {
@@ -3792,14 +4167,17 @@
           }
         }
       }
-      if (floorElevenExit.active || floorElevenExit.done) {
+      if (floorElevenExit.active) {
         syncFloorElevenExit();
+      }
+      if (ironheadArrivalState.active) {
+        syncIronheadArrival();
       }
       if (floorElevenInterruption.active) {
         syncFloorElevenInterruption();
       }
       updateCorridorCharacterDepth();
-      if (started && onFloorEleven) {
+      if (onFloorEleven) {
         if (!floorElevenLocked) {
           floorElevenLocked = true;
           elevatorRide.requests.clear();
@@ -3807,12 +4185,14 @@
           updateElevatorRideDisplay();
         }
         floorElevenLocked = true;
-        if (!corridorScene.hidden &&
+        if (started &&
+            !corridorScene.hidden &&
             !floorElevenOverheard.active &&
             !floorElevenOverheard.done) {
           startFloorElevenOverheard();
         }
       }
+      followCorridorSpeakingBubble();
     };
 
     const npcSnapshot = (key) => {
@@ -3836,6 +4216,8 @@
       if (corridorFloor === 11 &&
           elevenBeggarElement &&
           !elevenBeggarElement.hidden &&
+          beggarKElement &&
+          !beggarKElement.hidden &&
           beggarConfig.k) {
         const activeKPosition = floorElevenInterruption.active &&
           floorElevenInterruption.k
@@ -3880,6 +4262,19 @@
             y: yValue,
             footY: yValue + halfHeight
           });
+        });
+      }
+      if (corridorFloor === 11 &&
+          ironheadArrivalState.active &&
+          ironheadArrivalState.visible &&
+          corridorIronhead &&
+          !corridorIronhead.hidden) {
+        npcs.push({
+          key: 'ironhead',
+          name: characterDisplayName('ironhead'),
+          x: ironheadArrivalState.x,
+          y: ironheadArrivalState.y,
+          footY: ironheadArrivalState.y + halfHeight
         });
       }
       npcs.forEach((npc) => {
@@ -3987,8 +4382,7 @@
         return;
       }
       activeNpc = null;
-      if (footInElevatorApproach(footX, footY) &&
-          !ritualState.elevator.boardingLocked) {
+      if (footInElevatorApproach(footX, footY)) {
         clearDoorHighlight(activeDoor ? activeDoor.id : null);
         activeDoor = null;
         activeElevator = true;
@@ -4052,7 +4446,7 @@
       const normalizeLine = (line) => {
         if (line && Array.isArray(line.segments)) {
           return {
-            name: '',
+            name: line.name || '',
             segments: line.segments
           };
         }
@@ -4071,7 +4465,12 @@
           const chars = Array.from(segment.text);
           const visible = chars.slice(0, remaining).join('');
           if (!visible) return;
-          if (segment.warning) {
+          if (segment.className) {
+            const span = document.createElement('span');
+            span.className = segment.className;
+            span.textContent = visible;
+            corridorDialogueText.appendChild(span);
+          } else if (segment.warning) {
             const span = document.createElement('span');
             span.className = 'corridor-warning';
             span.textContent = visible;
@@ -4141,6 +4540,240 @@
       corridorDialogue.addEventListener('click', advance);
       window.addEventListener('keydown', onKey);
       showLine();
+    };
+
+    const setAfterExitKPosition = (point) => {
+      if (!beggarKElement || !point) return;
+      floorElevenAfterExit.k = { x: point.x, y: point.y };
+      beggarKElement.style.left = point.x + '%';
+      beggarKElement.style.top = point.y + '%';
+      if (beggarNameElement && !beggarNameElement.hidden) {
+        positionNameAtSpriteCenter(beggarNameElement, beggarKElement);
+      }
+    };
+
+    const setAfterExitKFacing = (dx, dy) => {
+      if (!beggarKElement) return;
+      const sprites = floorElevenAfterExitConfig.sprites || {};
+      let src = sprites.front || 'assets/K.png';
+      let flip = false;
+      if (Math.abs(dx) >= Math.abs(dy) && Math.abs(dx) > 0.001) {
+        src = sprites.side || src;
+        flip = dx > 0 && (sprites.sideFacing || 'left') === 'left';
+      } else if (dy < 0) {
+        src = sprites.back || src;
+      }
+      beggarKElement.src = src;
+      beggarKElement.style.transform =
+        'translate(-50%, -50%)' + (flip ? ' scaleX(-1)' : '');
+    };
+
+    const standKForAfterExit = async () => {
+      if (!beggarKElement || floorElevenInterruption.kStanding) {
+        floorElevenAfterExit.kStanding =
+          floorElevenInterruption.kStanding;
+        return;
+      }
+      const cfg = floorElevenAfterExitConfig;
+      beggarKElement.src =
+        (cfg.sprites && cfg.sprites.front) || 'assets/K.png';
+      beggarKElement.style.transform = 'translate(-50%, -50%)';
+      const animation = beggarKElement.animate([
+        { width: '13.5%', height: '13.5%' },
+        { width: '17%', height: '17%' }
+      ], {
+        duration: cfg.standMs || 350,
+        easing: 'ease-out',
+        fill: 'both'
+      });
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          animation.cancel();
+          resolve();
+        };
+        animation.finished.catch(() => {}).then(finish);
+        setTimeout(finish, (cfg.standMs || 350) + 80);
+      });
+      beggarKElement.style.width = '17%';
+      beggarKElement.style.height = '17%';
+      floorElevenInterruption.kStanding = true;
+      floorElevenAfterExit.kStanding = true;
+    };
+
+    const shiftStandingKLeftForDialogue = () => {
+      if (!floorElevenAfterExit.kStanding ||
+          !beggarKElement ||
+          !person ||
+          beggarKElement.hidden) {
+        return Promise.resolve();
+      }
+      const kRect = beggarKElement.getBoundingClientRect();
+      const playerRect = person.getBoundingClientRect();
+      const overlapWidth =
+        Math.min(kRect.right, playerRect.right) -
+        Math.max(kRect.left, playerRect.left);
+      const overlapHeight =
+        Math.min(kRect.bottom, playerRect.bottom) -
+        Math.max(kRect.top, playerRect.top);
+      const overlaps =
+        overlapWidth > Math.min(kRect.width, playerRect.width) * .2 &&
+        overlapHeight > Math.min(kRect.height, playerRect.height) * .2;
+      if (!overlaps) return Promise.resolve();
+
+      const cfg = floorElevenAfterExitConfig;
+      const start = {
+        x: parseFloat(beggarKElement.style.left) || floorElevenAfterExit.k.x,
+        y: parseFloat(beggarKElement.style.top) || floorElevenAfterExit.k.y
+      };
+      const target = {
+        x: Math.max(5.3, start.x - (cfg.dialogueStepX || 2.2)),
+        y: start.y
+      };
+      setAfterExitKFacing(target.x - start.x, 0);
+      const duration = cfg.dialogueStepMs || 320;
+      const startedAt = performance.now();
+      return new Promise((resolve) => {
+        const tick = () => {
+          const progress = Math.min(
+            1,
+            (performance.now() - startedAt) / Math.max(1, duration)
+          );
+          setAfterExitKPosition({
+            x: start.x + (target.x - start.x) * progress,
+            y: start.y
+          });
+          if (progress < 1) {
+            requestAnimationFrame(tick);
+          } else {
+            beggarKElement.src =
+              (cfg.sprites && cfg.sprites.front) || 'assets/K.png';
+            beggarKElement.style.transform = 'translate(-50%, -50%)';
+            if (floorElevenInterruption.k) {
+              floorElevenInterruption.k.x = target.x;
+              floorElevenInterruption.k.y = target.y;
+            }
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+    };
+
+    const walkKTo1104 = () => {
+      if (!beggarKElement) return Promise.resolve();
+      const cfg = floorElevenAfterExitConfig;
+      const start = floorElevenAfterExit.k || {
+        x: parseFloat(beggarKElement.style.left) || 56.2,
+        y: parseFloat(beggarKElement.style.top) || 42.2
+      };
+      const target = cfg.doorTarget || { x: 90.8, y: 39.65 };
+      const duration = cfg.walkMs || 2200;
+      setAfterExitKFacing(target.x - start.x, target.y - start.y);
+      const startedAt = performance.now();
+      floorElevenAfterExit.walking = true;
+      return new Promise((resolve) => {
+        const tick = () => {
+          const progress = Math.min(
+            1,
+            (performance.now() - startedAt) / Math.max(1, duration)
+          );
+          setAfterExitKPosition({
+            x: start.x + (target.x - start.x) * progress,
+            y: start.y + (target.y - start.y) * progress
+          });
+          if (progress < 1) {
+            requestAnimationFrame(tick);
+          } else {
+            setAfterExitKPosition(target);
+            floorElevenAfterExit.walking = false;
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+    };
+
+    const startFloorElevenAfterExit = () => {
+      if (floorElevenAfterExit.started) return;
+      floorElevenAfterExit.started = true;
+      floorElevenAfterExit.kStanding =
+        floorElevenInterruption.kStanding;
+      floorElevenAfterExit.k =
+        floorElevenInterruption.kStanding && floorElevenInterruption.k
+          ? {
+            x: floorElevenInterruption.k.x,
+            y: floorElevenInterruption.k.y
+          }
+          : {
+            x: beggarConfig.k && beggarConfig.k.left
+              ? beggarConfig.k.left
+              : 56.2,
+            y: beggarConfig.k && beggarConfig.k.top
+              ? beggarConfig.k.top
+              : 42.2
+          };
+      doorLocked = true;
+      keys.clear();
+      pauseCorridorRitual();
+      if (beggarKElement) beggarKElement.hidden = false;
+      if (beggarNameElement) beggarNameElement.hidden = false;
+
+      shiftStandingKLeftForDialogue().then(() => {
+        showCorridorDoorMessage(
+          floorElevenAfterExitConfig.dialogueLines || [],
+          async () => {
+            doorLocked = true;
+            keys.clear();
+            floorElevenAfterExit.dialogueDone = true;
+            await standKForAfterExit();
+            await walkKTo1104();
+            showInstantOverheard(
+              '',
+              floorElevenAfterExitConfig.unlockSound || '（撬锁声）',
+              floorElevenAfterExitConfig.unlockSoundMs || 1000,
+              () => {
+                if (beggarKElement) beggarKElement.hidden = true;
+                if (beggarNameElement) beggarNameElement.hidden = true;
+                floorElevenAfterExit.kGone = true;
+                floorElevenAfterExit.done = true;
+                doorLocked = false;
+                keys.clear();
+                resumeCorridorRitual();
+                updateCorridorDoorHighlight();
+                window.dispatchEvent(new CustomEvent(
+                  'game:floor-eleven-after-exit-complete'
+                ));
+              }
+            );
+          }
+        );
+      });
+    };
+
+    const showInterventionMovementBlocked = () => {
+      if (!floorElevenInterruption.movementBlocked ||
+          !floorElevenInterruption.lockUntilThugsGone ||
+          (corridorDialogue && !corridorDialogue.hidden)) {
+        return;
+      }
+      const text =
+        floorElevenInterruptionConfig.movementBlockedLine ||
+        '你打不过他们，先不要乱动。';
+      showCorridorDoorMessage(
+        [characterDisplayName('K') + '：' + text],
+        () => {
+          const stillBlocked =
+            floorElevenInterruption.active &&
+            floorElevenInterruption.movementBlocked &&
+            floorElevenInterruption.lockUntilThugsGone;
+          doorLocked = stillBlocked;
+          keys.clear();
+          updateCorridorDoorHighlight();
+        }
+      );
     };
 
     const maybeShowOldManDepartureDialogue = () => {
@@ -4380,8 +5013,8 @@
     }, true);
 
     const triggerElevatorInteraction = () => {
-      if (!activeElevator || ritualState.elevator.boardingLocked) return;
-      if (floorElevenLocked) {
+      if (!activeElevator) return;
+      if (floorElevenLocked || ritualState.elevator.boardingLocked) {
         showFloorElevenLockedMessage();
         return;
       }
@@ -4418,7 +5051,72 @@
       }));
     };
 
+    const directionBetweenPoints = (fromX, fromY, toX, toY) => {
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        return dx < 0 ? 'left' : 'right';
+      }
+      return dy < 0 ? 'up' : 'down';
+    };
+
+    const faceNpcTowardPlayer = (npc) => {
+      if (!npc) return null;
+      const direction = directionBetweenPoints(npc.x, npc.y, x, y);
+      forcedNpcDirections.set(npc.key, direction);
+      if (npc.key === 'oldMan') {
+        forcedOldManDirection = direction;
+        syncCorridorRitual();
+      } else if (npc.key === 'landlady') {
+        setNpcPosition(
+          landladyElement,
+          { x: npc.x, y: npc.y, visible: true },
+          direction,
+          landladyConfig.sprites || {},
+          landladyNameElement
+        );
+      } else if (npc.key === 'bb1001' || npc.key === 'bb1104') {
+        setNpcPosition(
+          npc.key === 'bb1001' ? bb1001Element : bb1104Element,
+          { x: npc.x, y: npc.y, visible: true },
+          direction,
+          floorElevenThugSprites[npc.key] || {},
+          npc.key === 'bb1001' ? bb1001NameElement : bb1104NameElement
+        );
+      } else if (npc.key === 'K' &&
+                 floorElevenInterruption.kStanding) {
+        setAfterExitKFacing(x - npc.x, y - npc.y);
+      } else if (npc.key === 'ironhead' && corridorIronhead) {
+        setNpcPosition(
+          corridorIronhead,
+          { x: npc.x, y: npc.y, visible: true },
+          direction,
+          ironheadArrivalConfig.sprites || {},
+          corridorIronheadName
+        );
+      }
+      return direction;
+    };
+
     const startFloorElevenTalk = (npc) => {
+      if ((npc.key === 'bb1001' || npc.key === 'bb1104') &&
+          (floorElevenOverheard.done || floorElevenExit.active)) {
+        setFacing(directionBetweenPoints(x, y, npc.x, npc.y));
+        faceNpcTowardPlayer(npc);
+        const duration = floorElevenExitConfig.refusalDurationMs || 2000;
+        showInstantOverheard(
+          '‘' + characterDisplayName(npc.key) + '’',
+          floorElevenExitConfig.refusalText || '拒绝了你的对话',
+          duration,
+          () => {
+            doorLocked = false;
+            keys.clear();
+            resumeCorridorRitual();
+            updateCorridorDoorHighlight();
+          }
+        );
+        return;
+      }
       const sourceLines = floorElevenTalkConfig.lines || [];
       if (!sourceLines.length) return;
       const interruptionSnapshot =
@@ -4429,23 +5127,25 @@
               floorElevenOverheard.startedAt
           }
           : null;
-      const directionBetween = (fromX, fromY, toX, toY) => {
-        const dx = toX - fromX;
-        const dy = toY - fromY;
-        if (Math.abs(dx) >= Math.abs(dy)) {
-          return dx < 0 ? 'left' : 'right';
-        }
-        return dy < 0 ? 'up' : 'down';
-      };
+      if (floorElevenOverheard.done && npc.key === 'oldMan') {
+        setFacing(directionBetweenPoints(x, y, npc.x, npc.y));
+        faceNpcTowardPlayer(npc);
+        showCorridorDoorMessage(
+          [characterDisplayName('bb905') + '：你过来干什么？'],
+          () => {
+            forcedOldManDirection = null;
+            resumeCorridorRitual();
+            updateCorridorDoorHighlight();
+          }
+        );
+        return;
+      }
       const meeting = oldManConfig.floorElevenMeeting || {};
       const faceTarget = npc.key === 'bb1104'
         ? npc
         : meeting.bb1001 || npc;
-      setFacing(directionBetween(x, y, faceTarget.x, faceTarget.y));
-      if (npc.key === 'oldMan') {
-        forcedOldManDirection = directionBetween(npc.x, npc.y, x, y);
-        syncCorridorRitual();
-      }
+      setFacing(directionBetweenPoints(x, y, faceTarget.x, faceTarget.y));
+      faceNpcTowardPlayer(npc);
       const lines = sourceLines.map((line) => {
         const text = String(line.text || '').replace(
           /\{\{([^}]+)\}\}/g,
@@ -4457,7 +5157,11 @@
       });
       showCorridorDoorMessage(lines, () => {
         if (npc.key === 'oldMan') forcedOldManDirection = null;
-        if (interruptionSnapshot && !floorElevenInterruption.done) {
+        if (interruptionSnapshot &&
+            !floorElevenInterruption.done &&
+            !floorElevenExit.active &&
+            !floorElevenExit.done &&
+            floorElevenOverheard.active) {
           floorElevenInterruption.resumeLineIndex =
             interruptionSnapshot.lineIndex;
           floorElevenInterruption.resumeElapsedMs =
@@ -4494,6 +5198,25 @@
         showNpcInvestigation('K');
         return;
       }
+      if (npc.key === 'ironhead' && action === 'investigate') {
+        showNpcInvestigation('ironhead');
+        return;
+      }
+      if (npc.key === 'ironhead' && action === 'talk') {
+        const dx = npc.x - x;
+        const dy = npc.y - y;
+        setFacing(Math.abs(dx) >= Math.abs(dy)
+          ? (dx < 0 ? 'left' : 'right')
+          : (dy < 0 ? 'up' : 'down'));
+        faceNpcTowardPlayer(npc);
+        const lines = (ironheadArrivalConfig.talkLines || [])
+          .map((text) => npc.name + '：' + text);
+        showCorridorDoorMessage(lines, () => {
+          resumeCorridorRitual();
+          updateCorridorDoorHighlight();
+        });
+        return;
+      }
       if (corridorFloor === 11 &&
           action === 'talk' &&
           (npc.key === 'oldMan' ||
@@ -4523,6 +5246,8 @@
         return;
       }
       if (npc.key === 'K' && action === 'talk') {
+        setFacing(directionBetweenPoints(x, y, npc.x, npc.y));
+        faceNpcTowardPlayer(npc);
         const duration = beggarConfig.talkRefusalDurationMs || 2000;
         showInstantOverheard(
           `‘${npc.name}’`,
@@ -4540,6 +5265,7 @@
       const message = action === 'investigate'
         ? npc.name + '：（调查内容待接入）'
         : npc.name + '：（对话内容待接入）';
+      if (action === 'talk') faceNpcTowardPlayer(npc);
       showCorridorDoorMessage([message], () => {
         resumeCorridorRitual();
         updateCorridorDoorHighlight();
@@ -5025,6 +5751,12 @@
         'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
       ].indexOf(event.code) < 0) return;
       event.preventDefault();
+      if (floorElevenInterruption.movementBlocked &&
+          floorElevenInterruption.lockUntilThugsGone) {
+        event.stopImmediatePropagation();
+        if (!event.repeat) showInterventionMovementBlocked();
+        return;
+      }
       if (doorLocked) return;
       keys.add(event.code);
     });

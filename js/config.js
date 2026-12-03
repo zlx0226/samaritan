@@ -16,7 +16,8 @@ window.ROOF_UI_CONFIG = {
       bb905: '老头',
       bb301: '大妈',
       bb1001: '混混',
-      bb1104: '混混'
+      bb1104: '混混',
+      ironhead: '强壮混混'
     },
     overrides: {
       bb1001: '毛仔',
@@ -271,6 +272,20 @@ window.ROOF_UI_CONFIG = {
         { speakerId: 'bb1104', text: '看到了没？这个点过来！否则我就杀了你那个倒霉的小朋友！' }
       ]
     },
+    floorElevenThugSprites: {
+      bb1001: {
+        front: 'assets/BB1001.png',
+        side: 'assets/BB1001_side.png',
+        back: 'assets/BB1001_back.png',
+        sideFacing: 'left'
+      },
+      bb1104: {
+        front: 'assets/BB1104.png',
+        side: 'assets/BB1104_side.png',
+        back: 'assets/BB1104_back.png',
+        sideFacing: 'right'
+      }
+    },
     floorElevenTalk: {
       lines: [
         { speakerId: 'bb1104', text: '你又是哪根葱？' },
@@ -284,17 +299,75 @@ window.ROOF_UI_CONFIG = {
       ]
     },
     floorElevenExit: {
-      thugTarget: { x: 90.8, y: 39.14 },
+      // 第一段走到 1104 门口后消失，第二段从门口重新出现并走向电梯。
+      thugTarget: { x: 90.8, y: 39.65 },
+      thugSecondTarget: { x: 80.1, y: 74.6 },
+      thugReappearDelayMs: 3000,
+      thugSecondDurationMs: 3000,
+      thugDepartAtMs: 11100,
+      elevatorTargetFloor: 1,
+      refusalText: '拒绝了你的对话',
+      refusalDurationMs: 2000,
       bb1001: { startAtMs: 0, durationMs: 1500 },
       bb1104: { startAtMs: 1400, durationMs: 1500 },
       oldMan: {
-        startAtMs: 3000,
+        startAtMs: 0,
         walkToElevatorMs: 3200,
-        boardAtMs: 6200,
-        elevatorDepartAtMs: 6400,
-        elevatorArriveAtMs: 8400,
-        returnWalkStartAtMs: 8600,
-        returnWalkMs: 6500
+        boardAtMs: 3200,
+        elevatorDepartAtMs: 3400
+      }
+    },
+    floorElevenAfterExit: {
+      dialogueLines: [
+        '女乞丐：嘿！你是来找那两个小混混的麻烦的吗？',
+        '女乞丐：（挑眉）你看着倒像个良民，怎么想不开？',
+        '……',
+        '女乞丐：你个新来的…（皱眉）从哪儿能听说这种事？',
+        '女乞丐：啊…算了，这不重要。',
+        '女乞丐：你的主意很糟糕。（笑）不过我喜欢。',
+        {
+          name: '女乞丐',
+          segments: [
+            { text: '但他们走了，不知道什么时候再回来。你要阻止他们，至少要知道什么' },
+            { text: '时间、地点', className: 'corridor-dialogue-blue' },
+            { text: '可以干预。' }
+          ]
+        },
+        '女乞丐：我看他们刚刚写了会见老头的时间地点，放在1104公寓里了。',
+        '女乞丐：我进去看看，你就在这儿接应着。'
+      ],
+      standMs: 350,
+      walkMs: 2200,
+      dialogueStepX: 7.2,
+      dialogueStepMs: 320,
+      doorTarget: { x: 90.8, y: 39.65 },
+      sprites: {
+        front: 'assets/K.png',
+        side: 'assets/K_SIDE.png',
+        back: 'assets/K_back.png',
+        sideFacing: 'left'
+      },
+      unlockSound: '（撬锁声）',
+      unlockSoundMs: 1000
+    },
+    ironheadArrival: {
+      startFloor: 1,
+      returnDelayMs: 500,
+      elevatorExit: { x: 80.1, y: 74.6 },
+      doorTarget: { x: 90.8, y: 39.65 },
+      walkPath: [
+        { x: 80.1, y: 74.6 },
+        { x: 80.1, y: 58.5 },
+        { x: 90.8, y: 58.5 },
+        { x: 90.8, y: 39.65 }
+      ],
+      walkMs: 2400,
+      talkLines: ['多事精！'],
+      sprites: {
+        front: 'assets/balley_ironhead.png',
+        side: 'assets/balley_ironhead_side.png',
+        back: 'assets/balley_ironhead_back.png',
+        sideFacing: 'left'
       }
     },
     floorElevenInterruption: {
@@ -303,7 +376,9 @@ window.ROOF_UI_CONFIG = {
       shakeMs: 240,
       fallMs: 340,
       kDashMs: 900,
-      retreatMs: 320,
+      retreatTarget: { x: 55.7, y: 58 },
+      retreatMs: 1200,
+      movementBlockedLine: '你打不过他们，先不要乱动。',
       supplementCharDelayMs: 55,
       supplementHoldMs: 650,
       supplementLines: [
@@ -320,7 +395,8 @@ window.ROOF_UI_CONFIG = {
       sprites: {
         front: 'assets/BB301.png',
         side: 'assets/BB301_side.png',
-        back: 'assets/BB301_back.png'
+        back: 'assets/BB301_back.png',
+        sideFacing: 'left'
       }
     },
     oldMan: {
@@ -341,7 +417,8 @@ window.ROOF_UI_CONFIG = {
       sprites: {
         front: 'assets/BB905.png',
         side: 'assets/BB905_side.png',
-        back: 'assets/BB905_back.png'
+        back: 'assets/BB905_back.png',
+        sideFacing: 'left'
       },
       floorElevenMeeting: {
         path: [
